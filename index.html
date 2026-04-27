@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediCore — AI Healthcare Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #0a0f0d;
+    --bg-elevated: #111a16;
+    --card: #14201a;
+    --card-hover: #1a2b23;
+    --border: #1e3a2d;
+    --fg: #e8f0ec;
+    --fg-muted: #7a9b8a;
+    --accent: #00e89d;
+    --accent-dim: #00c482;
+    --accent-glow: rgba(0, 232, 157, 0.15);
+    --warm: #ff6b5a;
+    --warm-dim: #e85a4a;
+    --warm-glow: rgba(255, 107, 90, 0.12);
+    --amber: #ffb845;
+    --cyan: #00d4ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5 { font-family: 'Space Grotesk', sans-serif; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+  /* Background particles canvas */
+  #bgCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Glow orbs */
+  .glow-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+  .glow-orb-1 { width: 500px; height: 500px; background: var(--accent); top: -150px; left: -100px; opacity: 0.08; }
+  .glow-orb-2 { width: 400px; height: 400px; background: var(--warm); bottom: -100px; right: -80px; opacity: 0.06; }
+  .glow-orb-3 { width: 300px; height: 300px; background: var(--cyan); top: 50%; left: 50%; transform: translate(-50%,-50%); opacity: 0.04; }
+
+  /* Navigation */
+  .nav-glass {
+    background: rgba(10, 15, 13, 0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-link {
+    position: relative;
+    color: var(--fg-muted);
+    transition: color 0.3s;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .nav-link:hover, .nav-link.active { color: var(--accent); }
+  .nav-link.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+  }
+
+  /* Buttons */
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    color: var(--bg);
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 28px;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 0.95rem;
+    font-family: 'Space Grotesk', sans-serif;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px var(--accent-glow); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 500;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 0.9rem;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-outline:hover { border-color: var(--accent); background: var(--accent-glow); }
+
+  .btn-warm {
+    background: linear-gradient(135deg, var(--warm), var(--warm-dim));
+    color: white;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 22px;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 0.9rem;
+  }
+  .btn-warm:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--warm-glow); }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    transition: all 0.35s;
+  }
+  .card:hover { border-color: rgba(0, 232, 157, 0.3); background: var(--card-hover); }
+
+  /* Hero pulse ring */
+  .pulse-ring {
+    position: absolute;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: pulseExpand 3s ease-out infinite;
+    opacity: 0;
+  }
+  @keyframes pulseExpand {
+    0% { width: 80px; height: 80px; opacity: 0.6; }
+    100% { width: 300px; height: 300px; opacity: 0; }
+  }
+
+  /* Heartbeat line */
+  .heartbeat-line {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawLine 3s linear infinite;
+  }
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* Chat styles */
+  .chat-container {
+    height: 480px;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+  .chat-bubble-ai {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px 18px 18px 18px;
+    max-width: 85%;
+    padding: 14px 18px;
+    line-height: 1.65;
+    animation: bubbleIn 0.35s ease-out;
+  }
+  .chat-bubble-user {
+    background: linear-gradient(135deg, rgba(0,232,157,0.15), rgba(0,232,157,0.08));
+    border: 1px solid rgba(0,232,157,0.25);
+    border-radius: 18px 4px 18px 18px;
+    max-width: 85%;
+    padding: 14px 18px;
+    line-height: 1.65;
+    animation: bubbleIn 0.35s ease-out;
+  }
+  @keyframes bubbleIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .typing-dots span {
+    display: inline-block;
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin: 0 2px;
+    animation: dotBounce 1.4s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dotBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-8px); opacity: 1; }
+  }
+
+  /* Metric card animations */
+  .metric-value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .metric-ring {
+    transition: stroke-dashoffset 1.5s ease-out;
+  }
+
+  /* Section transitions */
+  .section-reveal {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .section-reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    top: 80px; right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .toast {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 300px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+    animation: toastIn 0.4s ease-out;
+    font-size: 0.9rem;
+  }
+  .toast.leaving { animation: toastOut 0.3s ease-in forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(100px); } }
+
+  /* Medication item */
+  .med-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: all 0.3s;
+  }
+  .med-item:hover { border-color: rgba(0,232,157,0.3); }
+  .med-item.taken { opacity: 0.5; }
+  .med-item.taken .med-name { text-decoration: line-through; }
+
+  /* Quick action chips */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: rgba(0,232,157,0.08);
+    border: 1px solid rgba(0,232,157,0.2);
+    border-radius: 100px;
+    font-size: 0.82rem;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.3s;
+    white-space: nowrap;
+  }
+  .chip:hover { background: rgba(0,232,157,0.15); border-color: var(--accent); transform: translateY(-1px); }
+
+  /* Input fields */
+  .input-field {
+    background: rgba(0,0,0,0.3);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--fg);
+    font-size: 0.95rem;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color 0.3s;
+    width: 100%;
+  }
+  .input-field:focus { border-color: var(--accent); }
+  .input-field::placeholder { color: var(--fg-muted); opacity: 0.6; }
+
+  /* BMI gauge */
+  .bmi-gauge-bg { stroke: var(--border); }
+  .bmi-gauge-fill { transition: stroke-dashoffset 1s ease-out, stroke 0.5s; }
+
+  /* Tab system */
+  .tab-btn {
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: transparent;
+    color: var(--fg-muted);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .tab-btn.active { background: var(--accent-glow); color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--fg); }
+
+  /* Floating label effect for chat input */
+  .chat-input-wrap {
+    position: relative;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    transition: border-color 0.3s;
+  }
+  .chat-input-wrap:focus-within { border-color: var(--accent); }
+
+  /* Health tip card */
+  .tip-card {
+    min-width: 320px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    flex-shrink: 0;
+    transition: all 0.4s;
+  }
+  .tip-card:hover { border-color: var(--accent); transform: translateY(-4px); }
+
+  /* Smooth section scroll */
+  html { scroll-behavior: smooth; }
+
+  /* Mobile responsive */
+  @media (max-width: 768px) {
+    .metric-value { font-size: 1.8rem; }
+    .chat-container { height: 380px; }
+    .tip-card { min-width: 280px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Background effects -->
+<canvas id="bgCanvas"></canvas>
+<div class="glow-orb glow-orb-1"></div>
+<div class="glow-orb glow-orb-2"></div>
+<div class="glow-orb glow-orb-3"></div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Navigation -->
+<nav class="nav-glass fixed top-0 left-0 right-0 z-50">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <a href="#hero" class="flex items-center gap-3 no-underline">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+        <i class="fa-solid fa-heart-pulse text-lg" style="color: var(--bg);"></i>
+      </div>
+      <span class="text-xl font-bold" style="font-family: 'Space Grotesk', sans-serif; color: var(--fg);">MediCore</span>
+    </a>
+    <div class="hidden md:flex items-center gap-8">
+      <a href="#hero" class="nav-link active no-underline">Home</a>
+      <a href="#assistant" class="nav-link no-underline">AI Assistant</a>
+      <a href="#dashboard" class="nav-link no-underline">Dashboard</a>
+      <a href="#tools" class="nav-link no-underline">Tools</a>
+      <a href="#tips" class="nav-link no-underline">Health Tips</a>
+    </div>
+    <button class="btn-primary hidden sm:block" onclick="scrollToSection('assistant')">Get Started</button>
+    <button class="md:hidden text-xl" style="color: var(--fg-muted); background: none; border: none; cursor: pointer;" id="mobileMenuBtn" aria-label="Toggle menu">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+  </div>
+  <!-- Mobile menu -->
+  <div class="md:hidden overflow-hidden transition-all duration-300" style="max-height: 0;" id="mobileMenu">
+    <div class="px-6 pb-4 flex flex-col gap-3">
+      <a href="#hero" class="nav-link no-underline py-2" onclick="closeMobileMenu()">Home</a>
+      <a href="#assistant" class="nav-link no-underline py-2" onclick="closeMobileMenu()">AI Assistant</a>
+      <a href="#dashboard" class="nav-link no-underline py-2" onclick="closeMobileMenu()">Dashboard</a>
+      <a href="#tools" class="nav-link no-underline py-2" onclick="closeMobileMenu()">Tools</a>
+      <a href="#tips" class="nav-link no-underline py-2" onclick="closeMobileMenu()">Health Tips</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section id="hero" class="relative min-h-screen flex items-center justify-center pt-20" style="z-index: 1;">
+  <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-16 items-center">
+    <!-- Left content -->
+    <div>
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6" style="background: var(--accent-glow); border: 1px solid rgba(0,232,157,0.2);">
+        <span class="w-2 h-2 rounded-full" style="background: var(--accent); animation: pulse 2s infinite;"></span>
+        <span class="text-sm font-medium" style="color: var(--accent);">AI-Powered Health Intelligence</span>
+      </div>
+      <h1 class="text-5xl lg:text-7xl font-bold leading-tight mb-6" style="font-family: 'Space Grotesk', sans-serif;">
+        Your Health,<br>
+        <span style="background: linear-gradient(135deg, var(--accent), var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Understood.</span>
+      </h1>
+      <p class="text-lg mb-8 leading-relaxed max-w-lg" style="color: var(--fg-muted);">
+        MediCore uses advanced AI to analyze symptoms, track your vitals, manage medications, and provide personalized health guidance — all in one place.
+      </p>
+      <div class="flex flex-wrap gap-4">
+        <button class="btn-primary text-lg px-8 py-4" onclick="scrollToSection('assistant')">
+          <i class="fa-solid fa-comment-medical mr-2"></i>Start Consultation
+        </button>
+        <button class="btn-outline text-lg px-8 py-4" onclick="scrollToSection('dashboard')">
+          <i class="fa-solid fa-chart-line mr-2"></i>View Dashboard
+        </button>
+      </div>
+      <!-- Stats row -->
+      <div class="flex gap-10 mt-12">
+        <div>
+          <div class="text-3xl font-bold" style="color: var(--accent); font-family: 'Space Grotesk';">98.7%</div>
+          <div class="text-sm mt-1" style="color: var(--fg-muted);">Symptom Accuracy</div>
+        </div>
+        <div>
+          <div class="text-3xl font-bold" style="color: var(--cyan); font-family: 'Space Grotesk';">50K+</div>
+          <div class="text-sm mt-1" style="color: var(--fg-muted);">Health Profiles</div>
+        </div>
+        <div>
+          <div class="text-3xl font-bold" style="color: var(--amber); font-family: 'Space Grotesk';">24/7</div>
+          <div class="text-sm mt-1" style="color: var(--fg-muted);">Available</div>
+        </div>
+      </div>
+    </div>
+    <!-- Right visual -->
+    <div class="relative flex items-center justify-center">
+      <!-- Pulse rings -->
+      <div class="absolute" style="width: 80px; height: 80px; top: 50%; left: 50%; transform: translate(-50%,-50%);">
+        <div class="pulse-ring" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);"></div>
+        <div class="pulse-ring" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); animation-delay: 1s;"></div>
+        <div class="pulse-ring" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); animation-delay: 2s;"></div>
+      </div>
+      <!-- Central icon -->
+      <div class="relative w-40 h-40 rounded-full flex items-center justify-center" style="background: linear-gradient(135deg, var(--accent-glow), rgba(0,212,255,0.1)); border: 2px solid rgba(0,232,157,0.3);">
+        <i class="fa-solid fa-stethoscope text-5xl" style="color: var(--accent);"></i>
+      </div>
+      <!-- Orbiting cards -->
+      <div class="absolute" style="top: 10%; right: 5%; animation: float 4s ease-in-out infinite;">
+        <div class="card p-4 flex items-center gap-3" style="box-shadow: 0 8px 30px rgba(0,0,0,0.3);">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: var(--warm-glow);">
+            <i class="fa-solid fa-heart" style="color: var(--warm);"></i>
+          </div>
+          <div>
+            <div class="text-sm font-semibold">Heart Rate</div>
+            <div class="text-xs" style="color: var(--fg-muted);">72 BPM — Normal</div>
+          </div>
+        </div>
+      </div>
+      <div class="absolute" style="bottom: 15%; left: 0; animation: float 4s ease-in-out infinite; animation-delay: 1.5s;">
+        <div class="card p-4 flex items-center gap-3" style="box-shadow: 0 8px 30px rgba(0,0,0,0.3);">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: rgba(0,212,255,0.12);">
+            <i class="fa-solid fa-droplet" style="color: var(--cyan);"></i>
+          </div>
+          <div>
+            <div class="text-sm font-semibold">Hydration</div>
+            <div class="text-xs" style="color: var(--fg-muted);">6/8 glasses</div>
+          </div>
+        </div>
+      </div>
+      <div class="absolute hidden lg:block" style="top: 5%; left: 5%; animation: float 4s ease-in-out infinite; animation-delay: 0.8s;">
+        <div class="card p-4 flex items-center gap-3" style="box-shadow: 0 8px 30px rgba(0,0,0,0.3);">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: rgba(255,184,69,0.12);">
+            <i class="fa-solid fa-moon" style="color: var(--amber);"></i>
+          </div>
+          <div>
+            <div class="text-sm font-semibold">Sleep Score</div>
+            <div class="text-xs" style="color: var(--fg-muted);">85/100 — Good</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <style>
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</section>
+
+<!-- AI Chat Assistant Section -->
+<section id="assistant" class="relative py-24" style="z-index: 1;">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-12 section-reveal">
+      <span class="text-sm font-semibold tracking-widest uppercase" style="color: var(--accent);">AI Consultation</span>
+      <h2 class="text-4xl lg:text-5xl font-bold mt-3 mb-4" style="font-family: 'Space Grotesk';">Talk to MediCore</h2>
+      <p class="text-lg max-w-2xl mx-auto" style="color: var(--fg-muted);">Describe your symptoms or ask health questions. Our AI assistant provides preliminary guidance and helps you understand what to do next.</p>
+    </div>
+
+    <div class="max-w-4xl mx-auto section-reveal">
+      <div class="card p-0 overflow-hidden" style="border-radius: 20px;">
+        <!-- Chat header -->
+        <div class="flex items-center gap-4 px-6 py-4" style="border-bottom: 1px solid var(--border);">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+            <i class="fa-solid fa-robot" style="color: var(--bg);"></i>
+          </div>
+          <div>
+            <div class="font-semibold text-sm">MediCore AI</div>
+            <div class="flex items-center gap-1.5 text-xs" style="color: var(--accent);">
+              <span class="w-1.5 h-1.5 rounded-full" style="background: var(--accent);"></span> Online
+            </div>
+          </div>
+          <div class="ml-auto flex items-center gap-2">
+            <button class="btn-outline text-xs px-3 py-1.5" onclick="clearChat()" aria-label="Clear chat">
+              <i class="fa-solid fa-rotate-right mr-1"></i>Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat messages -->
+        <div class="chat-container px-6 py-4" id="chatContainer">
+          <!-- Welcome message -->
+          <div class="flex gap-3 mb-4">
+            <div class="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+              <i class="fa-solid fa-robot text-xs" style="color: var(--bg);"></i>
+            </div>
+            <div class="chat-bubble-ai">
+              <p class="mb-3">Hello! I'm MediCore, your AI health assistant. I can help you with:</p>
+              <ul class="space-y-1.5 text-sm" style="color: var(--fg-muted);">
+                <li><i class="fa-solid fa-magnifying-glass mr-2" style="color: var(--accent);"></i>Symptom analysis and preliminary assessment</li>
+                <li><i class="fa-solid fa-pills mr-2" style="color: var(--warm);"></i>General medication information</li>
+                <li><i class="fa-solid fa-utensils mr-2" style="color: var(--amber);"></i>Nutrition and diet guidance</li>
+                <li><i class="fa-solid fa-brain mr-2" style="color: var(--cyan);"></i>Mental health and wellness tips</li>
+              </ul>
+              <p class="mt-3 text-sm" style="color: var(--warm);"><i class="fa-solid fa-triangle-exclamation mr-1"></i> For emergencies, always call your local emergency number.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick suggestions -->
+        <div class="px-6 pb-3 flex flex-wrap gap-2" id="quickChips">
+          <div class="chip" onclick="sendQuickMessage(this)">I have a headache</div>
+          <div class="chip" onclick="sendQuickMessage(this)">How to improve sleep?</div>
+          <div class="chip" onclick="sendQuickMessage(this)">Healthy diet tips</div>
+          <div class="chip" onclick="sendQuickMessage(this)">Stress management</div>
+          <div class="chip" onclick="sendQuickMessage(this)">Fever remedies</div>
+          <div class="chip" onclick="sendQuickMessage(this)">Back pain advice</div>
+        </div>
+
+        <!-- Chat input -->
+        <div class="px-6 pb-6">
+          <div class="chat-input-wrap flex items-center gap-3 px-4 py-3">
+            <input type="text" class="flex-1 bg-transparent border-none outline-none text-sm" style="color: var(--fg);" placeholder="Describe your symptoms or ask a health question..." id="chatInput" aria-label="Chat message input" onkeydown="if(event.key==='Enter')sendMessage()">
+            <button class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background: var(--accent); color: var(--bg); border: none; cursor: pointer; transition: all 0.3s;" onclick="sendMessage()" id="sendBtn" aria-label="Send message">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Health Dashboard Section -->
+<section id="dashboard" class="relative py-24" style="z-index: 1;">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-12 section-reveal">
+      <span class="text-sm font-semibold tracking-widest uppercase" style="color: var(--cyan);">Health Dashboard</span>
+      <h2 class="text-4xl lg:text-5xl font-bold mt-3 mb-4" style="font-family: 'Space Grotesk';">Your Vitals at a Glance</h2>
+      <p class="text-lg max-w-2xl mx-auto" style="color: var(--fg-muted);">Monitor your key health metrics in real time. All data stays on your device — completely private.</p>
+    </div>
+
+    <!-- Metrics grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 section-reveal">
+      <!-- Heart Rate -->
+      <div class="card text-center group">
+        <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4" style="background: var(--warm-glow);">
+          <i class="fa-solid fa-heart-pulse text-2xl" style="color: var(--warm);"></i>
+        </div>
+        <div class="metric-value" style="color: var(--warm);" id="heartRateVal">72</div>
+        <div class="text-sm mt-1" style="color: var(--fg-muted);">Heart Rate (BPM)</div>
+        <div class="inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-xs font-medium" style="background: rgba(0,232,157,0.1); color: var(--accent);">
+          <i class="fa-solid fa-check-circle"></i> Normal
+        </div>
+      </div>
+      <!-- Blood Pressure -->
+      <div class="card text-center group">
+        <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4" style="background: rgba(0,212,255,0.1);">
+          <i class="fa-solid fa-gauge-high text-2xl" style="color: var(--cyan);"></i>
+        </div>
+        <div class="metric-value" style="color: var(--cyan);" id="bpVal">120/80</div>
+        <div class="text-sm mt-1" style="color: var(--fg-muted);">Blood Pressure (mmHg)</div>
+        <div class="inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-xs font-medium" style="background: rgba(0,232,157,0.1); color: var(--accent);">
+          <i class="fa-solid fa-check-circle"></i> Optimal
+        </div>
+      </div>
+      <!-- SpO2 -->
+      <div class="card text-center group">
+        <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4" style="background: rgba(0,232,157,0.1);">
+          <i class="fa-solid fa-lungs text-2xl" style="color: var(--accent);"></i>
+        </div>
+        <div class="metric-value" style="color: var(--accent);" id="spo2Val">98%</div>
+        <div class="text-sm mt-1" style="color: var(--fg-muted);">Blood Oxygen (SpO2)</div>
+        <div class="inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-xs font-medium" style="background: rgba(0,232,157,0.1); color: var(--accent);">
+          <i class="fa-solid fa-check-circle"></i> Excellent
+        </div>
+      </div>
+      <!-- Temperature -->
+      <div class="card text-center group">
+        <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4" style="background: rgba(255,184,69,0.1);">
+          <i class="fa-solid fa-temperature-half text-2xl" style="color: var(--amber);"></i>
+        </div>
+        <div class="metric-value" style="color: var(--amber);" id="tempVal">98.6</div>
+        <div class="text-sm mt-1" style="color: var(--fg-muted);">Body Temperature (F)</div>
+        <div class="inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-xs font-medium" style="background: rgba(0,232,157,0.1); color: var(--accent);">
+          <i class="fa-solid fa-check-circle"></i> Normal
+        </div>
+      </div>
+    </div>
+
+    <!-- Ring charts row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 section-reveal">
+      <!-- Sleep -->
+      <div class="card flex items-center gap-6">
+        <div class="relative flex-shrink-0">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" class="bmi-gauge-bg"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" stroke="var(--cyan)" stroke-linecap="round" class="metric-ring" stroke-dasharray="264" stroke-dashoffset="264" data-target="40" transform="rotate(-90 50 50)"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-xl font-bold" style="font-family: 'Space Grotesk'; color: var(--cyan);">85%</span>
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold mb-1">Sleep Quality</div>
+          <div class="text-sm" style="color: var(--fg-muted);">7.5 hrs — Deep sleep 2.1 hrs</div>
+          <div class="text-xs mt-2" style="color: var(--cyan);"><i class="fa-solid fa-arrow-up mr-1"></i>5% from last week</div>
+        </div>
+      </div>
+      <!-- Steps -->
+      <div class="card flex items-center gap-6">
+        <div class="relative flex-shrink-0">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" class="bmi-gauge-bg"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" stroke="var(--accent)" stroke-linecap="round" class="metric-ring" stroke-dasharray="264" stroke-dashoffset="264" data-target="53" transform="rotate(-90 50 50)"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-xl font-bold" style="font-family: 'Space Grotesk'; color: var(--accent);">80%</span>
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold mb-1">Daily Steps</div>
+          <div class="text-sm" style="color: var(--fg-muted);">8,240 / 10,000 steps</div>
+          <div class="text-xs mt-2" style="color: var(--accent);"><i class="fa-solid fa-arrow-up mr-1"></i>12% from yesterday</div>
+        </div>
+      </div>
+      <!-- Calories -->
+      <div class="card flex items-center gap-6">
+        <div class="relative flex-shrink-0">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" class="bmi-gauge-bg"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" stroke="var(--amber)" stroke-linecap="round" class="metric-ring" stroke-dasharray="264" stroke-dashoffset="264" data-target="66" transform="rotate(-90 50 50)"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-xl font-bold" style="font-family: 'Space Grotesk'; color: var(--amber);">75%</span>
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold mb-1">Calories Burned</div>
+          <div class="text-sm" style="color: var(--fg-muted);">1,875 / 2,500 kcal</div>
+          <div class="text-xs mt-2" style="color: var(--amber);"><i class="fa-solid fa-fire mr-1"></i>Keep moving!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Tools Section -->
+<section id="tools" class="relative py-24" style="z-index: 1;">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-12 section-reveal">
+      <span class="text-sm font-semibold tracking-widest uppercase" style="color: var(--amber);">Health Tools</span>
+      <h2 class="text-4xl lg:text-5xl font-bold mt-3 mb-4" style="font-family: 'Space Grotesk';">Practical Health Tools</h2>
+      <p class="text-lg max-w-2xl mx-auto" style="color: var(--fg-muted);">Quick calculators and trackers to help you stay on top of your health goals.</p>
+    </div>
+
+    <!-- Tab buttons -->
+    <div class="flex justify-center gap-2 mb-10 section-reveal flex-wrap">
+      <button class="tab-btn active" onclick="switchTab('bmi')" data-tab="bmi"><i class="fa-solid fa-weight-scale mr-2"></i>BMI Calculator</button>
+      <button class="tab-btn" onclick="switchTab('meds')" data-tab="meds"><i class="fa-solid fa-pills mr-2"></i>Medication Tracker</button>
+      <button class="tab-btn" onclick="switchTab('water')" data-tab="water"><i class="fa-solid fa-glass-water mr-2"></i>Water Tracker</button>
+    </div>
+
+    <!-- BMI Calculator -->
+    <div class="tab-content section-reveal" id="tab-bmi">
+      <div class="max-w-2xl mx-auto card">
+        <div class="grid md:grid-cols-2 gap-8 items-center">
+          <div>
+            <h3 class="text-xl font-bold mb-2" style="font-family: 'Space Grotesk';">Body Mass Index</h3>
+            <p class="text-sm mb-6" style="color: var(--fg-muted);">Enter your height and weight to calculate your BMI and see where you fall on the scale.</p>
+            <div class="space-y-4">
+              <div>
+                <label class="text-sm font-medium mb-1 block" style="color: var(--fg-muted);">Height (cm)</label>
+                <input type="number" class="input-field" id="bmiHeight" placeholder="e.g. 175" min="50" max="300" oninput="calculateBMI()">
+              </div>
+              <div>
+                <label class="text-sm font-medium mb-1 block" style="color: var(--fg-muted);">Weight (kg)</label>
+                <input type="number" class="input-field" id="bmiWeight" placeholder="e.g. 70" min="10" max="500" oninput="calculateBMI()">
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-col items-center">
+            <!-- BMI Gauge -->
+            <svg width="200" height="120" viewBox="0 0 200 120" class="mb-4">
+              <!-- Background arc -->
+              <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
+              <!-- Colored segments -->
+              <path d="M 20 110 A 80 80 0 0 1 60 38" fill="none" stroke="var(--cyan)" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+              <path d="M 60 38 A 80 80 0 0 1 100 30" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+              <path d="M 100 30 A 80 80 0 0 1 140 38" fill="none" stroke="var(--amber)" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+              <path d="M 140 38 A 80 80 0 0 1 180 110" fill="none" stroke="var(--warm)" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+              <!-- Needle -->
+              <line x1="100" y1="110" x2="100" y2="40" stroke="var(--fg)" stroke-width="3" stroke-linecap="round" id="bmiNeedle" style="transition: transform 0.8s ease-out; transform-origin: 100px 110px;"/>
+              <circle cx="100" cy="110" r="6" fill="var(--fg)"/>
+            </svg>
+            <div class="text-center">
+              <div class="text-4xl font-bold" style="font-family: 'Space Grotesk'; color: var(--fg-muted);" id="bmiResult">--</div>
+              <div class="text-sm mt-1 font-medium" id="bmiCategory" style="color: var(--fg-muted);">Enter your details</div>
+            </div>
+            <div class="flex gap-4 mt-4 text-xs" style="color: var(--fg-muted);">
+              <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background: var(--cyan);"></span>Underweight</span>
+              <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background: var(--accent);"></span>Normal</span>
+              <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background: var(--amber);"></span>Overweight</span>
+              <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background: var(--warm);"></span>Obese</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Medication Tracker -->
+    <div class="tab-content section-reveal" id="tab-meds" style="display: none;">
+      <div class="max-w-2xl mx-auto card">
+        <h3 class="text-xl font-bold mb-2" style="font-family: 'Space Grotesk';">Medication Tracker</h3>
+        <p class="text-sm mb-6" style="color: var(--fg-muted);">Keep track of your daily medications. Mark them as taken when completed.</p>
+        <!-- Add medication form -->
+        <div class="flex gap-3 mb-6 flex-wrap">
+          <input type="text" class="input-field flex-1" id="medName" placeholder="Medication name" style="min-width: 150px;">
+          <input type="text" class="input-field" id="medDose" placeholder="Dosage" style="width: 120px;">
+          <input type="time" class="input-field" id="medTime" style="width: 140px;">
+          <button class="btn-primary px-5" onclick="addMedication()"><i class="fa-solid fa-plus mr-1"></i>Add</button>
+        </div>
+        <!-- Medication list -->
+        <div class="space-y-3" id="medList">
+          <!-- Pre-populated items -->
+        </div>
+
+        <!-- Notification Settings -->
+        <div class="mt-6 p-4 rounded-lg" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border);">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-3">
+              <i class="fa-solid fa-bell text-lg" style="color: var(--accent);"></i>
+              <div>
+                <div class="font-medium text-sm">Medication Reminders</div>
+                <div class="text-xs" style="color: var(--fg-muted);">Get notified 5 minutes before each dose</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm" id="notificationStatus" style="color: var(--fg-muted);">Checking...</span>
+              <button class="btn-outline text-xs px-3 py-1.5" onclick="enableNotifications()" id="notificationBtn">
+                <i class="fa-solid fa-bell mr-1"></i>Enable
+              </button>
+            </div>
+          </div>
+          <div class="text-xs" style="color: var(--fg-muted);">
+            <i class="fa-solid fa-info-circle mr-1"></i>
+            Notifications appear 5 minutes before scheduled medication times. Click notifications to jump to your medication list.
+          </div>
+        </div>
+
+        <div class="text-center py-8" id="medEmpty" style="color: var(--fg-muted); display: none;">
+          <i class="fa-solid fa-capsules text-3xl mb-3 block" style="opacity: 0.3;"></i>
+          <p class="text-sm">No medications added yet. Add your first one above.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Water Tracker -->
+    <div class="tab-content section-reveal" id="tab-water" style="display: none;">
+      <div class="max-w-2xl mx-auto card text-center">
+        <h3 class="text-xl font-bold mb-2" style="font-family: 'Space Grotesk';">Water Intake Tracker</h3>
+        <p class="text-sm mb-8" style="color: var(--fg-muted);">Stay hydrated! Tap the glass to log each 250ml serving. Goal: 8 glasses (2 liters).</p>
+        <div class="text-6xl font-bold mb-2" style="font-family: 'Space Grotesk'; color: var(--cyan);" id="waterCount">0</div>
+        <div class="text-sm mb-8" style="color: var(--fg-muted);">of 8 glasses (2L)</div>
+        <!-- Water glasses grid -->
+        <div class="grid grid-cols-4 gap-4 max-w-sm mx-auto mb-8" id="waterGlasses">
+        </div>
+        <div class="flex justify-center gap-4">
+          <button class="btn-primary px-6" onclick="addWater()"><i class="fa-solid fa-plus mr-2"></i>Add Glass</button>
+          <button class="btn-outline px-6" onclick="resetWater()"><i class="fa-solid fa-rotate-right mr-2"></i>Reset</button>
+        </div>
+        <!-- Progress bar -->
+        <div class="mt-8 max-w-sm mx-auto">
+          <div class="h-3 rounded-full overflow-hidden" style="background: var(--border);">
+            <div class="h-full rounded-full transition-all duration-500" id="waterBar" style="width: 0%; background: linear-gradient(90deg, var(--cyan), var(--accent));"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Health Tips Section -->
+<section id="tips" class="relative py-24" style="z-index: 1;">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-12 section-reveal">
+      <span class="text-sm font-semibold tracking-widest uppercase" style="color: var(--warm);">Daily Insights</span>
+      <h2 class="text-4xl lg:text-5xl font-bold mt-3 mb-4" style="font-family: 'Space Grotesk';">Health Tips for You</h2>
+      <p class="text-lg max-w-2xl mx-auto" style="color: var(--fg-muted);">Evidence-based wellness tips curated by our AI, refreshed regularly to keep you informed.</p>
+    </div>
+
+    <div class="flex gap-6 overflow-x-auto pb-4 section-reveal" id="tipsCarousel" style="scrollbar-width: thin;">
+      <!-- Tips will be injected by JS -->
+    </div>
+  </div>
+</section>
+
+<!-- Emergency Banner -->
+<section class="relative py-12" style="z-index: 1;">
+  <div class="max-w-4xl mx-auto px-6 section-reveal">
+    <div class="card text-center" style="border-color: rgba(255,107,90,0.3); background: linear-gradient(135deg, rgba(255,107,90,0.05), rgba(255,107,90,0.02));">
+      <i class="fa-solid fa-phone-volume text-3xl mb-4" style="color: var(--warm);"></i>
+      <h3 class="text-xl font-bold mb-2" style="font-family: 'Space Grotesk';">In Case of Emergency</h3>
+      <p class="text-sm mb-4" style="color: var(--fg-muted);">MediCore is not a substitute for professional medical care. If you or someone else is experiencing a life-threatening emergency, call your local emergency services immediately.</p>
+      <div class="flex justify-center gap-4 flex-wrap">
+        <button class="btn-warm" onclick="showToast('Emergency numbers vary by location. Please call your local emergency service.', 'warm')">
+          <i class="fa-solid fa-truck-medical mr-2"></i>Call Emergency
+        </button>
+        <button class="btn-outline" onclick="showToast('Poison Control: 1-800-222-1222 (US)', 'info')">
+          <i class="fa-solid fa-skull-crossbones mr-2"></i>Poison Control
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="relative py-12 mt-8" style="z-index: 1; border-top: 1px solid var(--border);">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="grid md:grid-cols-4 gap-8 mb-8">
+      <div>
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+            <i class="fa-solid fa-heart-pulse" style="color: var(--bg);"></i>
+          </div>
+          <span class="text-lg font-bold" style="font-family: 'Space Grotesk';">MediCore</span>
+        </div>
+        <p class="text-sm" style="color: var(--fg-muted);">AI-powered health intelligence for a healthier tomorrow. Your data, your control.</p>
+      </div>
+      <div>
+        <h4 class="font-semibold mb-3 text-sm">Features</h4>
+        <div class="space-y-2 text-sm" style="color: var(--fg-muted);">
+          <div><a href="#assistant" class="hover:underline" style="color: inherit;">AI Symptom Checker</a></div>
+          <div><a href="#dashboard" class="hover:underline" style="color: inherit;">Health Dashboard</a></div>
+          <div><a href="#tools" class="hover:underline" style="color: inherit;">BMI Calculator</a></div>
+          <div><a href="#tools" class="hover:underline" style="color: inherit;">Medication Tracker</a></div>
+        </div>
+      </div>
+      <div>
+        <h4 class="font-semibold mb-3 text-sm">Resources</h4>
+        <div class="space-y-2 text-sm" style="color: var(--fg-muted);">
+          <div><a href="#tips" class="hover:underline" style="color: inherit;">Health Tips</a></div>
+          <div><a href="#" class="hover:underline" style="color: inherit;" onclick="event.preventDefault(); showToast('Medical disclaimer: This tool is for informational purposes only.', 'info')">Medical Disclaimer</a></div>
+          <div><a href="#" class="hover:underline" style="color: inherit;" onclick="event.preventDefault(); showToast('Privacy: All data stays on your device.', 'info')">Privacy Policy</a></div>
+        </div>
+      </div>
+      <div>
+        <h4 class="font-semibold mb-3 text-sm">Connect</h4>
+        <div class="flex gap-3">
+          <a href="#" class="w-10 h-10 rounded-lg flex items-center justify-center transition-all hover:scale-110" style="background: var(--card); border: 1px solid var(--border); color: var(--fg-muted);" onclick="event.preventDefault();" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
+          <a href="#" class="w-10 h-10 rounded-lg flex items-center justify-center transition-all hover:scale-110" style="background: var(--card); border: 1px solid var(--border); color: var(--fg-muted);" onclick="event.preventDefault();" aria-label="GitHub"><i class="fa-brands fa-github"></i></a>
+          <a href="#" class="w-10 h-10 rounded-lg flex items-center justify-center transition-all hover:scale-110" style="background: var(--card); border: 1px solid var(--border); color: var(--fg-muted);" onclick="event.preventDefault();" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+        </div>
+      </div>
+    </div>
+    <div class="pt-8 text-center text-xs" style="border-top: 1px solid var(--border); color: var(--fg-muted);">
+      MediCore AI Healthcare Assistant — For informational purposes only. Not a substitute for professional medical advice.
+    </div>
+  </div>
+</footer>
+
+<script>
+// =====================================================
+// BACKGROUND PARTICLE SYSTEM
+// =====================================================
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+let particles = [];
+let mouseX = 0, mouseY = 0;
+
+function resizeBgCanvas() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+resizeBgCanvas();
+window.addEventListener('resize', resizeBgCanvas);
+document.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+
+class Particle {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * bgCanvas.width;
+    this.y = Math.random() * bgCanvas.height;
+    this.size = Math.random() * 2 + 0.5;
+    this.speedX = (Math.random() - 0.5) * 0.3;
+    this.speedY = (Math.random() - 0.5) * 0.3;
+    this.opacity = Math.random() * 0.4 + 0.1;
+    this.color = ['#00e89d', '#00d4ff', '#ffb845'][Math.floor(Math.random() * 3)];
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    // Subtle mouse attraction
+    const dx = mouseX - this.x;
+    const dy = mouseY - this.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 200 && dist > 1) {
+      this.x += dx * 0.0005;
+      this.y += dy * 0.0005;
+    }
+    if (this.x < -10 || this.x > bgCanvas.width + 10 || this.y < -10 || this.y > bgCanvas.height + 10) {
+      this.reset();
+    }
+  }
+  draw() {
+    bgCtx.beginPath();
+    bgCtx.arc(this.x, this.y, Math.max(0.5, this.size), 0, Math.PI * 2);
+    bgCtx.fillStyle = this.color;
+    bgCtx.globalAlpha = this.opacity;
+    bgCtx.fill();
+    bgCtx.globalAlpha = 1;
+  }
+}
+
+// Create particles
+for (let i = 0; i < 80; i++) particles.push(new Particle());
+
+function drawConnections() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(particles[i].x, particles[i].y);
+        bgCtx.lineTo(particles[j].x, particles[j].y);
+        bgCtx.strokeStyle = '#00e89d';
+        bgCtx.globalAlpha = 0.04 * (1 - dist / 120);
+        bgCtx.lineWidth = 0.5;
+        bgCtx.stroke();
+        bgCtx.globalAlpha = 1;
+      }
+    }
+  }
+}
+
+function animateBg() {
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  drawConnections();
+  requestAnimationFrame(animateBg);
+}
+animateBg();
+
+// =====================================================
+// MOBILE MENU
+// =====================================================
+const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+const mobileMenu = document.getElementById('mobileMenu');
+let menuOpen = false;
+mobileMenuBtn.addEventListener('click', () => {
+  menuOpen = !menuOpen;
+  mobileMenu.style.maxHeight = menuOpen ? '300px' : '0';
+  mobileMenuBtn.innerHTML = menuOpen ? '<i class="fa-solid fa-xmark"></i>' : '<i class="fa-solid fa-bars"></i>';
+});
+function closeMobileMenu() {
+  menuOpen = false;
+  mobileMenu.style.maxHeight = '0';
+  mobileMenuBtn.innerHTML = '<i class="fa-solid fa-bars"></i>';
+}
+
+// =====================================================
+// NAV ACTIVE LINK TRACKING
+// =====================================================
+const navLinks = document.querySelectorAll('.nav-link');
+const sections = document.querySelectorAll('section[id]');
+function updateActiveNav() {
+  const scrollY = window.scrollY + 120;
+  sections.forEach(sec => {
+    const top = sec.offsetTop;
+    const height = sec.offsetHeight;
+    const id = sec.getAttribute('id');
+    if (scrollY >= top && scrollY < top + height) {
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === '#' + id) link.classList.add('active');
+      });
+    }
+  });
+}
+window.addEventListener('scroll', updateActiveNav);
+
+// =====================================================
+// SCROLL REVEAL
+// =====================================================
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      // Animate metric rings when dashboard is visible
+      if (entry.target.closest('#dashboard')) {
+        animateMetricRings();
+        startVitalSimulation();
+      }
+    }
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.section-reveal').forEach(el => revealObserver.observe(el));
+
+// =====================================================
+// TOAST NOTIFICATION SYSTEM
+// =====================================================
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  const iconMap = {
+    success: '<i class="fa-solid fa-circle-check" style="color: var(--accent); font-size: 1.1rem;"></i>',
+    warm: '<i class="fa-solid fa-triangle-exclamation" style="color: var(--warm); font-size: 1.1rem;"></i>',
+    info: '<i class="fa-solid fa-circle-info" style="color: var(--cyan); font-size: 1.1rem;"></i>'
+  };
+  toast.innerHTML = (iconMap[type] || iconMap.info) + '<span>' + message + '</span>';
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('leaving');
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// =====================================================
+// SCROLL HELPER
+// =====================================================
+function scrollToSection(id) {
+  document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+  closeMobileMenu();
+}
+
+// =====================================================
+// AI CHAT ENGINE
+// =====================================================
+const chatContainer = document.getElementById('chatContainer');
+const chatInput = document.getElementById('chatInput');
+
+// Symptom-response knowledge base
+const kb = [
+  {
+    keywords: ['headache', 'head pain', 'head hurts', 'migraine', 'head is pounding'],
+    response: `<strong>Headache Assessment:</strong><br><br>
+Based on your description, here's a preliminary overview:<br><br>
+<span style="color:var(--cyan);">Common Causes:</span> Tension, dehydration, stress, eye strain, lack of sleep, or sinus congestion.<br><br>
+<span style="color:var(--accent);">Recommended Actions:</span><br>
+• Drink a full glass of water and rest in a quiet, dark room<br>
+• Apply a cold or warm compress to your forehead<br>
+• Try gentle neck stretches and deep breathing<br>
+• Over-the-counter pain relief (acetaminophen/ibuprofen) if needed<br><br>
+<span style="color:var(--warm);">Seek immediate care if:</span> Sudden "thunderclap" headache, accompanied by fever, stiff neck, confusion, vision changes, or following a head injury.<br><br>
+<em>Would you like me to suggest some prevention strategies?</em>`
+  },
+  {
+    keywords: ['fever', 'temperature', 'high temperature', 'feverish', 'hot'],
+    response: `<strong>Fever Assessment:</strong><br><br>
+<span style="color:var(--cyan);">Understanding Fever:</span> A body temperature above 100.4°F (38°C) is considered a fever. It's usually a sign your immune system is fighting an infection.<br><br>
+<span style="color:var(--accent);">Home Management:</span><br>
+• Stay well-hydrated — water, broth, electrolyte drinks<br>
+• Rest as much as possible<br>
+• Light clothing and cool compresses<br>
+• Acetaminophen or ibuprofen can help reduce fever<br>
+• Monitor temperature every 2-4 hours<br><br>
+<span style="color:var(--warm);">Seek medical attention if:</span> Temperature exceeds 103°F (39.4°C), lasts more than 3 days, or is accompanied by severe symptoms like difficulty breathing, chest pain, or confusion.<br><br>
+<em>Can you tell me your current temperature?</em>`
+  },
+  {
+    keywords: ['sleep', 'insomnia', 'can\'t sleep', 'trouble sleeping', 'sleeping', 'sleep better'],
+    response: `<strong>Sleep Improvement Guide:</strong><br><br>
+<span style="color:var(--cyan);">Sleep Hygiene Fundamentals:</span><br><br>
+<span style="color:var(--accent);">Environment:</span><br>
+• Keep bedroom cool (65-68°F / 18-20°C)<br>
+• Use blackout curtains or a sleep mask<br>
+• Minimize noise with earplugs or white noise<br><br>
+<span style="color:var(--accent);">Habits:</span><br>
+• Maintain a consistent sleep/wake schedule — even weekends<br>
+• Avoid screens 1 hour before bed (blue light suppresses melatonin)<br>
+• No caffeine after 2 PM<br>
+• Try the 4-7-8 breathing technique: inhale 4s, hold 7s, exhale 8s<br>
+• Avoid naps longer than 20 minutes<br><br>
+<span style="color:var(--amber);">Supplements to Consider:</span> Magnesium glycinate (200-400mg), valerian root, or chamomile tea before bed.<br><br>
+<span style="color:var(--warm);">See a doctor if:</span> Insomnia persists beyond 3-4 weeks, or if you snore loudly (possible sleep apnea).`
+  },
+  {
+    keywords: ['diet', 'eat', 'nutrition', 'food', 'healthy eating', 'weight', 'lose weight'],
+    response: `<strong>Nutrition Guidance:</strong><br><br>
+<span style="color:var(--cyan);">Balanced Diet Framework:</span><br><br>
+<span style="color:var(--accent);">Daily Plate Guide:</span><br>
+• <strong>50%</strong> Vegetables and fruits (aim for "eating the rainbow")<br>
+• <strong>25%</strong> Lean protein (fish, poultry, legumes, tofu)<br>
+• <strong>25%</strong> Whole grains (brown rice, quinoa, oats)<br>
+• Healthy fats: olive oil, nuts, avocado, fatty fish<br><br>
+<span style="color:var(--accent);">Key Principles:</span><br>
+• Eat slowly — it takes 20 minutes to feel full<br>
+• Prioritize fiber (25-30g daily) for satiety and gut health<br>
+• Limit processed foods, added sugars, and excess sodium<br>
+• Meal prep to avoid impulsive food choices<br><br>
+<span style="color:var(--amber);">Hydration:</span> Aim for 8 glasses (2L) of water daily. Often thirst is mistaken for hunger.<br><br>
+<em>Would you like specific meal suggestions for your dietary preferences?</em>`
+  },
+  {
+    keywords: ['stress', 'anxiety', 'anxious', 'worried', 'nervous', 'panic', 'overwhelmed', 'mental health'],
+    response: `<strong>Stress & Anxiety Management:</strong><br><br>
+<span style="color:var(--cyan);">Immediate Relief Techniques:</span><br><br>
+<span style="color:var(--accent);">Breathing:</span><br>
+• Box Breathing: Inhale 4s → Hold 4s → Exhale 4s → Hold 4s (repeat 4-6 cycles)<br>
+• Physiological sigh: Double inhale through nose, long exhale through mouth<br><br>
+<span style="color:var(--accent);">Grounding (5-4-3-2-1 Method):</span><br>
+Name 5 things you see, 4 you touch, 3 you hear, 2 you smell, 1 you taste<br><br>
+<span style="color:var(--accent);">Long-term Strategies:</span><br>
+• Regular exercise (even 20 min walking helps significantly)<br>
+• Limit caffeine and alcohol<br>
+• Journaling — write down worries to "externalize" them<br>
+• Social connection — talk to someone you trust<br>
+• Mindfulness meditation (start with 5 min/day using apps)<br><br>
+<span style="color:var(--warm);">Important:</span> If anxiety is severe, persistent, or interfering with daily life, please consult a mental health professional. Therapy (CBT) and medication can be very effective.`
+  },
+  {
+    keywords: ['back pain', 'backache', 'lower back', 'spine', 'back hurts'],
+    response: `<strong>Back Pain Assessment:</strong><br><br>
+<span style="color:var(--cyan);">Common Causes:</span> Muscle strain, poor posture, prolonged sitting, herniated disc, or sciatica.<br><br>
+<span style="color:var(--accent);">Immediate Relief:</span><br>
+• Apply ice for first 48 hours, then heat<br>
+• Gentle stretching: child's pose, knee-to-chest, cat-cow<br>
+• Avoid prolonged bed rest — gentle movement aids recovery<br>
+• Over-the-counter anti-inflammatories (ibuprofen) if needed<br><br>
+<span style="color:var(--accent);">Prevention:</span><br>
+• Strengthen core muscles (planks, bridges)<br>
+• Ergonomic workspace setup — monitor at eye level, feet flat<br>
+• Lift with legs, not your back<br>
+• Take standing breaks every 30 minutes<br><br>
+<span style="color:var(--warm);">Seek immediate care if:</span> Pain radiates down legs, numbness/weakness in legs, loss of bladder/bowel control, or pain following trauma.`
+  },
+  {
+    keywords: ['cough', 'coughing', 'cold', 'flu', 'congestion', 'runny nose', 'sore throat'],
+    response: `<strong>Cold & Flu Guidance:</strong><br><br>
+<span style="color:var(--cyan);">Symptom Management:</span><br><br>
+<span style="color:var(--accent);">For Cough & Sore Throat:</span><br>
+• Honey and warm lemon tea (honey is a natural cough suppressant)<br>
+• Saltwater gargle (1/2 tsp salt in warm water)<br>
+• Humidifier to add moisture to air<br><br>
+<span style="color:var(--accent);">For Congestion:</span><br>
+• Steam inhalation — lean over a bowl of hot water with a towel<br>
+• Saline nasal spray<br>
+• Elevate head while sleeping<br><br>
+<span style="color:var(--accent);">General Recovery:</span><br>
+• Rest is the best medicine — don't push through it<br>
+• Stay hydrated with water, broth, herbal teas<br>
+• Vitamin C-rich foods, zinc supplements may help<br><br>
+<span style="color:var(--warm);">See a doctor if:</span> Symptoms last over 10 days, fever above 103°F, difficulty breathing, or symptoms improve then suddenly worsen (possible secondary infection).`
+  },
+  {
+    keywords: ['blood pressure', 'hypertension', 'bp', 'high bp', 'low bp'],
+    response: `<strong>Blood Pressure Information:</strong><br><br>
+<span style="color:var(--cyan);">Understanding Your Numbers:</span><br>
+• <strong>Normal:</strong> Below 120/80 mmHg<br>
+• <strong>Elevated:</strong> 120-129 / below 80<br>
+• <strong>High (Stage 1):</strong> 130-139 / 80-89<br>
+• <strong>High (Stage 2):</strong> 140+ / 90+<br><br>
+<span style="color:var(--accent);">Lifestyle Modifications:</span><br>
+• DASH diet (rich in fruits, vegetables, whole grains, low-fat dairy)<br>
+• Reduce sodium to under 2,300mg/day (ideally 1,500mg)<br>
+• Regular aerobic exercise — 150 min/week<br>
+• Maintain healthy weight<br>
+• Limit alcohol — no more than 1-2 drinks/day<br>
+• Quit smoking<br>
+• Manage stress through relaxation techniques<br><br>
+<span style="color:var(--warm);">Important:</span> High blood pressure is often called "the silent killer" — it usually has no symptoms. Regular monitoring is essential. Always consult your doctor for diagnosis and treatment.`
+  },
+  {
+    keywords: ['diabetes', 'blood sugar', 'glucose', 'sugar level'],
+    response: `<strong>Blood Sugar Management:</strong><br><br>
+<span style="color:var(--cyan);">Normal Ranges (Fasting):</span><br>
+• Normal: 70-99 mg/dL<br>
+• Prediabetes: 100-125 mg/dL<br>
+• Diabetes: 126 mg/dL or higher<br><br>
+<span style="color:var(--accent);">Management Strategies:</span><br>
+• Consistent carbohydrate intake — don't skip meals<br>
+• Choose low glycemic index foods (whole grains, legumes, non-starchy vegetables)<br>
+• Pair carbs with protein or healthy fats to slow absorption<br>
+• Regular exercise improves insulin sensitivity<br>
+• Monitor blood sugar as recommended by your doctor<br>
+• Stay hydrated — dehydration can affect sugar levels<br><br>
+<span style="color:var(--warm);">Warning Signs of High/Low Blood Sugar:</span><br>
+• High: excessive thirst, frequent urination, fatigue, blurred vision<br>
+• Low: shakiness, sweating, confusion, rapid heartbeat<br><br>
+<em>This is general information. Always follow your doctor's specific treatment plan.</em>`
+  },
+  {
+    keywords: ['exercise', 'workout', 'fitness', 'gym', 'training', 'physical activity'],
+    response: `<strong>Exercise Guidance:</strong><br><br>
+<span style="color:var(--cyan);">WHO Recommendations:</span> 150-300 minutes of moderate aerobic activity OR 75-150 minutes of vigorous activity per week, plus muscle-strengthening 2+ days/week.<br><br>
+<span style="color:var(--accent);">For Beginners:</span><br>
+• Start with 15-20 minute walks and build gradually<br>
+• Find activities you enjoy — consistency beats intensity<br>
+• Mix cardio and strength training<br><br>
+<span style="color:var(--accent);">Sample Weekly Plan:</span><br>
+• <strong>Mon:</strong> Brisk walk 30 min<br>
+• <strong>Tue:</strong> Bodyweight exercises (squats, push-ups, lunges)<br>
+• <strong>Wed:</strong> Rest or gentle yoga<br>
+• <strong>Thu:</strong> Swimming or cycling 30 min<br>
+• <strong>Fri:</strong> Full body strength workout<br>
+• <strong>Sat:</strong> Outdoor activity (hiking, sports)<br>
+• <strong>Sun:</strong> Rest and recovery<br><br>
+<span style="color:var(--amber);">Key Tips:</span> Warm up before, stretch after, stay hydrated, and listen to your body. Progressively increase intensity to avoid injury.`
+  }
+];
+
+// Fallback response
+const fallbackResponse = `Thank you for your question. While I can provide general health information on many topics, I want to make sure I give you the most accurate guidance possible.<br><br>
+<span style="color:var(--accent);">I can help with:</span><br>
+• Symptom analysis (headache, fever, cough, back pain, etc.)<br>
+• Sleep improvement strategies<br>
+• Nutrition and diet guidance<br>
+• Stress and anxiety management<br>
+• Exercise and fitness advice<br>
+• Blood pressure and blood sugar information<br><br>
+<span style="color:var(--warm);">Please note:</span> My guidance is for informational purposes only and should not replace professional medical advice. If you're experiencing a serious or worsening condition, please consult a healthcare provider.<br><br>
+<em>Could you try rephrasing your question, or describe your symptoms more specifically?</em>`;
+
+function findResponse(input) {
+  const lower = input.toLowerCase();
+  let bestMatch = null;
+  let bestScore = 0;
+  for (const entry of kb) {
+    let score = 0;
+    for (const kw of entry.keywords) {
+      if (lower.includes(kw)) score += kw.length; // Longer keyword matches score higher
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = entry;
+    }
+  }
+  return bestScore > 0 ? bestMatch.response : fallbackResponse;
+}
+
+function addChatBubble(content, isUser) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'flex gap-3 mb-4' + (isUser ? ' justify-end' : '');
+
+  if (!isUser) {
+    wrapper.innerHTML = `
+      <div class="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+        <i class="fa-solid fa-robot text-xs" style="color: var(--bg);"></i>
+      </div>
+      <div class="chat-bubble-ai">${content}</div>`;
+  } else {
+    wrapper.innerHTML = `<div class="chat-bubble-user">${content}</div>`;
+  }
+  chatContainer.appendChild(wrapper);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function showTypingIndicator() {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'flex gap-3 mb-4';
+  wrapper.id = 'typingIndicator';
+  wrapper.innerHTML = `
+    <div class="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background: linear-gradient(135deg, var(--accent), var(--accent-dim));">
+      <i class="fa-solid fa-robot text-xs" style="color: var(--bg);"></i>
+    </div>
+    <div class="chat-bubble-ai typing-dots"><span></span><span></span><span></span></div>`;
+  chatContainer.appendChild(wrapper);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  addChatBubble(text, true);
+  chatInput.value = '';
+
+  // Disable send while processing
+  document.getElementById('sendBtn').disabled = true;
+  showTypingIndicator();
+
+  // Simulate AI processing delay
+  const delay = 800 + Math.random() * 1200;
+  setTimeout(() => {
+    removeTypingIndicator();
+    const response = findResponse(text);
+    addChatBubble(response, false);
+    document.getElementById('sendBtn').disabled = false;
+  }, delay);
+}
+
+function sendQuickMessage(el) {
+  chatInput.value = el.textContent;
+  sendMessage();
+}
+
+function clearChat() {
+  chatContainer.innerHTML = '';
+  // Re-add welcome message
+  addChatBubble(`Hello! I'm MediCore, your AI health assistant. How can I help you today?<br><br>
+<span style="color:var(--fg-muted); font-size: 0.85rem;">Try describing your symptoms or asking about sleep, diet, exercise, stress, or specific conditions.</span>`, false);
+  showToast('Chat history cleared.', 'info');
+}
+
+// =====================================================
+// METRIC RINGS ANIMATION
+// =====================================================
+let ringsAnimated = false;
+function animateMetricRings() {
+  if (ringsAnimated) return;
+  ringsAnimated = true;
+  document.querySelectorAll('.metric-ring').forEach(ring => {
+    const target = parseInt(ring.getAttribute('data-target'));
+    // 264 is the full circumference
+    const offset = 264 - (264 * target / 100);
+    ring.style.strokeDashoffset = offset;
+  });
+}
+
+// =====================================================
+// VITALS SIMULATION (subtle live feel)
+// =====================================================
+let vitalInterval = null;
+function startVitalSimulation() {
+  if (vitalInterval) return;
+  vitalInterval = setInterval(() => {
+    // Heart rate: 68-76
+    const hr = 68 + Math.floor(Math.random() * 9);
+    document.getElementById('heartRateVal').textContent = hr;
+    // SpO2: 97-99
+    const spo2 = 97 + Math.floor(Math.random() * 3);
+    document.getElementById('spo2Val').textContent = spo2 + '%';
+    // Temp: 98.2-98.9
+    const temp = (98.2 + Math.random() * 0.7).toFixed(1);
+    document.getElementById('tempVal').textContent = temp;
+  }, 3000);
+}
+
+// =====================================================
+// BMI CALCULATOR
+// =====================================================
+function calculateBMI() {
+  const height = parseFloat(document.getElementById('bmiHeight').value);
+  const weight = parseFloat(document.getElementById('bmiWeight').value);
+  const resultEl = document.getElementById('bmiResult');
+  const catEl = document.getElementById('bmiCategory');
+  const needle = document.getElementById('bmiNeedle');
+
+  if (!height || !weight || height < 50 || weight < 10) {
+    resultEl.textContent = '--';
+    resultEl.style.color = 'var(--fg-muted)';
+    catEl.textContent = 'Enter your details';
+    catEl.style.color = 'var(--fg-muted)';
+    needle.style.transform = 'rotate(-90deg)';
+    return;
+  }
+
+  const bmi = weight / ((height / 100) ** 2);
+  resultEl.textContent = bmi.toFixed(1);
+
+  // BMI range: 15 to 40 → map to angle: -90° to +90°
+  const clampedBmi = Math.max(15, Math.min(40, bmi));
+  const angle = -90 + ((clampedBmi - 15) / 25) * 180;
+  needle.style.transform = 'rotate(' + angle + 'deg)';
+
+  if (bmi < 18.5) {
+    resultEl.style.color = 'var(--cyan)';
+    catEl.textContent = 'Underweight';
+    catEl.style.color = 'var(--cyan)';
+  } else if (bmi < 25) {
+    resultEl.style.color = 'var(--accent)';
+    catEl.textContent = 'Normal Weight';
+    catEl.style.color = 'var(--accent)';
+  } else if (bmi < 30) {
+    resultEl.style.color = 'var(--amber)';
+    catEl.textContent = 'Overweight';
+    catEl.style.color = 'var(--amber)';
+  } else {
+    resultEl.style.color = 'var(--warm)';
+    catEl.textContent = 'Obese';
+    catEl.style.color = 'var(--warm)';
+  }
+}
+
+// =====================================================
+// MEDICATION TRACKER
+// =====================================================
+let medications = [
+  { name: 'Vitamin D3', dose: '2000 IU', time: '08:00', taken: false },
+  { name: 'Omega-3', dose: '1000mg', time: '08:00', taken: true },
+  { name: 'Metformin', dose: '500mg', time: '12:00', taken: false },
+  { name: 'Melatonin', dose: '3mg', time: '22:00', taken: false }
+];
+
+let notificationTimeouts = new Map(); // Store timeout IDs for scheduled notifications
+let notificationsEnabled = false;
+
+// Request notification permission on page load
+if ('Notification' in window) {
+  if (Notification.permission === 'default') {
+    Notification.requestPermission().then(permission => {
+      notificationsEnabled = permission === 'granted';
+      if (notificationsEnabled) {
+        showToast('Medication notifications enabled!', 'success');
+      }
+    });
+  } else {
+    notificationsEnabled = Notification.permission === 'granted';
+  }
+}
+
+function scheduleMedicationNotifications() {
+  // Clear existing timeouts
+  notificationTimeouts.forEach(timeout => clearTimeout(timeout));
+  notificationTimeouts.clear();
+
+  if (!notificationsEnabled) return;
+
+  const now = new Date();
+  medications.forEach((med, index) => {
+    if (med.taken) return; // Don't notify for already taken medications
+
+    const [hours, minutes] = med.time.split(':').map(Number);
+    const medTime = new Date();
+    medTime.setHours(hours, minutes, 0, 0);
+
+    // If medication time has passed today, schedule for tomorrow
+    if (medTime < now) {
+      medTime.setDate(medTime.getDate() + 1);
+    }
+
+    const timeUntilNotification = medTime - now;
+
+    // Schedule notification 5 minutes before medication time
+    const notificationTime = Math.max(0, timeUntilNotification - (5 * 60 * 1000));
+
+    const timeoutId = setTimeout(() => {
+      showMedicationNotification(med, index);
+    }, notificationTime);
+
+    notificationTimeouts.set(index, timeoutId);
+  });
+}
+
+function showMedicationNotification(med, index) {
+  if (!notificationsEnabled || Notification.permission !== 'granted') return;
+
+  const notification = new Notification('MediCore - Medication Reminder', {
+    body: `Time to take ${med.name} (${med.dose})`,
+    icon: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiMwMGU4OWQiLz4KPHA+PGNpcmNsZSBjeD0iMzIiIGN5PSIxOCIgcj0iNCIgZmlsbD0id2hpdGUiLz4KPHN2ZyB4PSIyNCIgeT0iMjQiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIj4KPHBhdGggZD0iTTggMTJMMTEgMTVMMTEuNSA5LjVMMTEgOEw4IDhMOCAxMloiIGZpbGw9IndoaXRlIi8+Cjwvc3ZnPgo8L3A+Cjwvc3ZnPg==',
+    badge: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTYiIGZpbGw9IiMwMGU4OWQiLz4KPHBhdGggZD0iTTE2IDIyTDE5IDI1TDE5LjUgMTkuNUwxOSA4TDE2IDhMMTYgMjJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4=',
+    tag: `med-${index}`, // Prevent duplicate notifications
+    requireInteraction: true
+  });
+
+  notification.onclick = () => {
+    window.focus();
+    scrollToSection('tools');
+    switchTab('meds');
+    notification.close();
+  };
+
+  // Auto-close after 30 seconds
+  setTimeout(() => notification.close(), 30000);
+}
+
+function enableNotifications() {
+  if (!('Notification' in window)) {
+    showToast('Notifications not supported in this browser.', 'warm');
+    return;
+  }
+
+  Notification.requestPermission().then(permission => {
+    notificationsEnabled = permission === 'granted';
+    updateNotificationStatus(); // Update the UI
+
+    if (notificationsEnabled) {
+      scheduleMedicationNotifications();
+      showToast('Medication notifications enabled!', 'success');
+    } else {
+      showToast('Notification permission denied.', 'warm');
+    }
+  });
+}
+
+function renderMedications() {
+  const list = document.getElementById('medList');
+  const empty = document.getElementById('medEmpty');
+  list.innerHTML = '';
+
+  if (medications.length === 0) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  medications.forEach((med, i) => {
+    const item = document.createElement('div');
+    item.className = 'med-item' + (med.taken ? ' taken' : '');
+    item.innerHTML = `
+      <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background: ${med.taken ? 'rgba(0,232,157,0.15)' : 'rgba(255,107,90,0.1)'};">
+        <i class="fa-solid ${med.taken ? 'fa-check' : 'fa-clock'}" style="color: ${med.taken ? 'var(--accent)' : 'var(--warm)'};"></i>
+      </div>
+      <div class="flex-1">
+        <div class="med-name font-medium text-sm">${med.name}</div>
+        <div class="text-xs" style="color: var(--fg-muted);">${med.dose} — ${med.time}</div>
+      </div>
+      <div class="flex gap-2">
+        <button class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: ${med.taken ? 'rgba(255,184,69,0.1)' : 'rgba(0,232,157,0.1)'}; border: none; cursor: pointer;" onclick="toggleMed(${i})" aria-label="${med.taken ? 'Undo' : 'Mark taken'}">
+          <i class="fa-solid ${med.taken ? 'fa-rotate-left' : 'fa-check'}" style="color: ${med.taken ? 'var(--amber)' : 'var(--accent)'}; font-size: 0.75rem;"></i>
+        </button>
+        <button class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: rgba(255,107,90,0.1); border: none; cursor: pointer;" onclick="removeMed(${i})" aria-label="Remove medication">
+          <i class="fa-solid fa-trash" style="color: var(--warm); font-size: 0.75rem;"></i>
+        </button>
+      </div>`;
+    list.appendChild(item);
+  });
+
+  // Schedule notifications after rendering
+  scheduleMedicationNotifications();
+}
+
+function addMedication() {
+  const name = document.getElementById('medName').value.trim();
+  const dose = document.getElementById('medDose').value.trim();
+  const time = document.getElementById('medTime').value;
+  if (!name) { showToast('Please enter a medication name.', 'warm'); return; }
+  if (!dose) { showToast('Please enter the dosage.', 'warm'); return; }
+  if (!time) { showToast('Please select a time.', 'warm'); return; }
+  medications.push({ name, dose, time, taken: false });
+  renderMedications();
+  document.getElementById('medName').value = '';
+  document.getElementById('medDose').value = '';
+  document.getElementById('medTime').value = '';
+  showToast(name + ' added to your medication list.', 'success');
+}
+
+function toggleMed(i) {
+  medications[i].taken = !medications[i].taken;
+  renderMedications();
+  if (medications[i].taken) {
+    showToast(medications[i].name + ' marked as taken.', 'success');
+  } else {
+    showToast(medications[i].name + ' unmarked.', 'info');
+  }
+}
+
+function removeMed(i) {
+  const name = medications[i].name;
+  medications.splice(i, 1);
+  renderMedications();
+  showToast(name + ' removed.', 'info');
+}
+
+renderMedications();
+
+// Update notification status display
+function updateNotificationStatus() {
+  const statusEl = document.getElementById('notificationStatus');
+  const btnEl = document.getElementById('notificationBtn');
+
+  if (!('Notification' in window)) {
+    statusEl.textContent = 'Not supported';
+    statusEl.style.color = 'var(--warm)';
+    btnEl.disabled = true;
+    btnEl.textContent = 'Not available';
+    return;
+  }
+
+  switch (Notification.permission) {
+    case 'granted':
+      statusEl.textContent = 'Enabled';
+      statusEl.style.color = 'var(--accent)';
+      btnEl.textContent = 'Enabled';
+      btnEl.disabled = true;
+      break;
+    case 'denied':
+      statusEl.textContent = 'Blocked';
+      statusEl.style.color = 'var(--warm)';
+      btnEl.textContent = 'Request access';
+      break;
+    default:
+      statusEl.textContent = 'Disabled';
+      statusEl.style.color = 'var(--fg-muted)';
+      btnEl.textContent = 'Enable';
+      break;
+  }
+}
+
+// Initialize notification status on page load
+updateNotificationStatus();
+let waterGlasses = 0;
+const maxGlasses = 8;
+
+function renderWaterGlasses() {
+  const container = document.getElementById('waterGlasses');
+  container.innerHTML = '';
+  for (let i = 0; i < maxGlasses; i++) {
+    const glass = document.createElement('div');
+    glass.className = 'flex flex-col items-center gap-2 cursor-pointer transition-all';
+    glass.onclick = () => { waterGlasses = i + 1; renderWaterGlasses(); };
+    const filled = i < waterGlasses;
+    glass.innerHTML = `
+      <div class="w-14 h-18 rounded-lg flex items-center justify-center transition-all" style="background: ${filled ? 'rgba(0,212,255,0.15)' : 'rgba(0,0,0,0.3)'}; border: 1.5px solid ${filled ? 'rgba(0,212,255,0.4)' : 'var(--border)'}; height: 56px;">
+        <i class="fa-solid fa-glass-water" style="color: ${filled ? 'var(--cyan)' : 'var(--fg-muted)'}; opacity: ${filled ? '1' : '0.3'};"></i>
+      </div>
+      <span class="text-xs" style="color: ${filled ? 'var(--cyan)' : 'var(--fg-muted)'};">${(i + 1) * 250}ml</span>`;
+    container.appendChild(glass);
+  }
+  document.getElementById('waterCount').textContent = waterGlasses;
+  document.getElementById('waterBar').style.width = (waterGlasses / maxGlasses * 100) + '%';
+
+  if (waterGlasses >= maxGlasses) {
+    showToast('Great job! You reached your daily water goal!', 'success');
+  }
+}
+
+function addWater() {
+  if (waterGlasses < maxGlasses) {
+    waterGlasses++;
+    renderWaterGlasses();
+    if (waterGlasses < maxGlasses) {
+      showToast('Glass logged! ' + (maxGlasses - waterGlasses) + ' more to go.', 'success');
+    }
+  } else {
+    showToast('You already reached your daily goal!', 'info');
+  }
+}
+
+function resetWater() {
+  waterGlasses = 0;
+  renderWaterGlasses();
+  showToast('Water tracker reset.', 'info');
+}
+
+renderWaterGlasses();
+
+// =====================================================
+// TAB SYSTEM
+// =====================================================
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.getElementById('tab-' + tabName).style.display = 'block';
+  document.querySelector('[data-tab="' + tabName + '"]').classList.add('active');
+}
+
+// =====================================================
+// HEALTH TIPS DATA & RENDERING
+// =====================================================
+const healthTips = [
+  {
+    icon: 'fa-solid fa-apple-whole',
+    iconColor: 'var(--accent)',
+    iconBg: 'rgba(0,232,157,0.1)',
+    title: 'Eat the Rainbow',
+    content: 'Different colored fruits and vegetables contain different phytonutrients. Aim for at least 5 colors daily — red tomatoes, orange carrots, yellow peppers, green spinach, blueberries — for comprehensive nutrient coverage.',
+    tag: 'Nutrition'
+  },
+  {
+    icon: 'fa-solid fa-person-walking',
+    iconColor: 'var(--cyan)',
+    iconBg: 'rgba(0,212,255,0.1)',
+    title: 'Walking After Meals',
+    content: 'A 10-15 minute walk after eating significantly reduces blood sugar spikes. Studies show it can lower post-meal glucose by up to 22%, reducing diabetes risk over time.',
+    tag: 'Exercise'
+  },
+  {
+    icon: 'fa-solid fa-eye',
+    iconColor: 'var(--amber)',
+    iconBg: 'rgba(255,184,69,0.1)',
+    title: '20-20-20 Eye Rule',
+    content: 'Every 20 minutes, look at something 20 feet away for 20 seconds. This simple habit reduces digital eye strain by up to 60% and helps prevent headaches from prolonged screen use.',
+    tag: 'Wellness'
+  },
+  {
+    icon: 'fa-solid fa-bed',
+    iconColor: '#a78bfa',
+    iconBg: 'rgba(167,139,250,0.1)',
+    title: 'Consistent Sleep Schedule',
+    content: 'Going to bed and waking up at the same time every day — even weekends — strengthens your circadian rhythm. This improves sleep quality by 30% and boosts daytime alertness.',
+    tag: 'Sleep'
+  },
+  {
+    icon: 'fa-solid fa-spa',
+    iconColor: 'var(--warm)',
+    iconBg: 'var(--warm-glow)',
+    title: 'Cold Exposure Benefits',
+    content: 'Brief cold exposure (30-60 second cold shower ending) activates brown fat, boosts norepinephrine by 200-300%, reduces inflammation, and may improve mood. Start gradually!',
+    tag: 'Recovery'
+  },
+  {
+    icon: 'fa-solid fa-dumbbell',
+    iconColor: 'var(--accent)',
+    iconBg: 'rgba(0,232,157,0.1)',
+    title: 'Strength Training Longevity',
+    content: 'Just 1-2 sessions of strength training per week can reduce all-cause mortality by 15%. It preserves bone density, improves metabolic health, and maintains independence as you age.',
+    tag: 'Fitness'
+  }
+];
+
+function renderTips() {
+  const container = document.getElementById('tipsCarousel');
+  healthTips.forEach(tip => {
+    const card = document.createElement('div');
+    card.className = 'tip-card';
+    card.innerHTML = `
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background: ${tip.iconBg};">
+          <i class="${tip.icon} text-lg" style="color: ${tip.iconColor};"></i>
+        </div>
+        <span class="text-xs font-medium px-3 py-1 rounded-full" style="background: rgba(255,255,255,0.05); color: var(--fg-muted);">${tip.tag}</span>
+      </div>
+      <h4 class="text-lg font-bold mb-3" style="font-family: 'Space Grotesk';">${tip.title}</h4>
+      <p class="text-sm leading-relaxed" style="color: var(--fg-muted);">${tip.content}</p>`;
+    container.appendChild(card);
+  });
+}
+renderTips();
+
+// =====================================================
+// INITIAL SETUP
+// =====================================================
+// Set default BMI needle position
+document.getElementById('bmiNeedle').style.transform = 'rotate(-90deg)';
+</script>
+</body>
+</html>
